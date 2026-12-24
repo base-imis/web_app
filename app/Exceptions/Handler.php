@@ -47,7 +47,12 @@ class Handler extends ExceptionHandler
             
     public function render($request, Throwable $exception)
     {
-        if ($exception instanceof PostTooLargeException) {
+        if ($exception instanceof \PDOException) {
+            $message = __('Unable to complete the request. Please try again later.');
+            $response = $request->expectsJson()
+                ? response()->json(['message' => $message], 500)
+                : response($message, 500, ['Content-Type' => 'text/plain; charset=UTF-8']);
+        } elseif ($exception instanceof PostTooLargeException) {
              $response = redirect()->back()->with('error', 'The uploaded file is too large. Please upload a file smaller than the allowed size.' ); // 413 Payload Too Large
         } else {
             $response = parent::render($request, $exception);
