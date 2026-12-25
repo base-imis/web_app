@@ -558,44 +558,54 @@ class KpiDashboardController extends Controller
      * @param int|null $service_provider_id
      * @return \Illuminate\View\View
      */
-    public function index($select_year= null, $service_provider_id= null)
+     public function index($select_year = null, $service_provider_id = null)
     {
         $page_title = __("Key Performance Indicators (KPIs) Dashboard");
-          // Fetch unique years for filtering
-          $years = KpiTarget::pluck('year')->unique()->sortDesc();
-        $year = request()->input('year', '');
-         // Fetch the company name of the logged-in service provider
-        $company_name = ServiceProvider::where('id', Auth::user()->service_provider_id)->value('company_name');
-        // Fetch all operational service providers 
-        $serviceProviders = ServiceProvider::Operational()->orderBy('id')->pluck('company_name', 'id');
-        // Fetch key performance data based on selected year and service provider
-        $keyPerformanceData = $this->data(request()->year, request()->service_provider );
-   
-            // Fetch charts data based on the selected year
-        if($year != '')
-        {
-            $applicationResponseEfficiencyCharts = $this->kpiDashboardService->getApplicationResponseEfficiencyQuarter( $keyPerformanceData);
-            $safeDesludgingCharts = $this->kpiDashboardService->getSafeDesludgingQuarter( $keyPerformanceData);
-            $ppeComplianceCharts = $this->kpiDashboardService->getPpeComplianceQuarter( $keyPerformanceData);
-            $customerSatisfactionCharts = $this->kpiDashboardService->getcustomerSatisfactionQuarter( $keyPerformanceData);
-            $fscrCharts = $this->kpiDashboardService->getFscrChartsQuarter( $keyPerformanceData);
-            $responseTimeCharts = $this->kpiDashboardService->getResponseTimeQuarter( $keyPerformanceData);
-            $inclusionCharts = $this->kpiDashboardService->getInclusionQuarter( $keyPerformanceData);
-        }
-        else
-        {
-            $applicationResponseEfficiencyCharts = $this->kpiDashboardService->getApplicationResponseEfficiency( $keyPerformanceData);
-            $safeDesludgingCharts = $this->kpiDashboardService->getSafeDesludging( $keyPerformanceData);
-            $customerSatisfactionCharts = $this->kpiDashboardService->getCustomerSatisfaction( $keyPerformanceData);
-            $ppeComplianceCharts = $this->kpiDashboardService->getPpeCompliance( $keyPerformanceData);
-            $fscrCharts = $this->kpiDashboardService->getFscr( $keyPerformanceData);
-            $responseTimeCharts = $this->kpiDashboardService->getResponseTime( $keyPerformanceData);
-            $inclusionCharts = $this->kpiDashboardService->getInclusion( $keyPerformanceData);
-        }
-        return view('fsm/kpi-dashboard.index', compact('page_title','keyPerformanceData','years', 'year','serviceProviders', 'company_name',
-            'applicationResponseEfficiencyCharts',
-        'safeDesludgingCharts','customerSatisfactionCharts', 'ppeComplianceCharts', 'fscrCharts', 'responseTimeCharts', 'inclusionCharts' ));
 
+        // Fetch unique years for filtering
+        $years = KpiTarget::pluck('year')->unique()->sortDesc();
+        $year = request()->input('year', '');
+
+        // Fetch the company name of the logged-in service provider
+        $company_name = ServiceProvider::where('id', Auth::user()->service_provider_id)->value('company_name');
+
+        // Fetch all operational service providers
+        $serviceProviders = ServiceProvider::Operational()->orderBy('id')->pluck('company_name', 'id');
+
+        // Fetch key performance data; show a toast instead of a 500 if quarters are missing
+        try {
+            $keyPerformanceData = $this->data(request()->year, request()->service_provider);
+        } catch (\UnexpectedValueException $e) {
+            Log::warning($e->getMessage());
+
+            return redirect()->action([self::class, 'index'])
+                ->with('error', $e->getMessage());
+        }
+
+        // Fetch charts data based on the selected year
+        if ($year != '') {
+            $applicationResponseEfficiencyCharts = $this->kpiDashboardService->getApplicationResponseEfficiencyQuarter($keyPerformanceData);
+            $safeDesludgingCharts = $this->kpiDashboardService->getSafeDesludgingQuarter($keyPerformanceData);
+            $ppeComplianceCharts = $this->kpiDashboardService->getPpeComplianceQuarter($keyPerformanceData);
+            $customerSatisfactionCharts = $this->kpiDashboardService->getcustomerSatisfactionQuarter($keyPerformanceData);
+            $fscrCharts = $this->kpiDashboardService->getFscrChartsQuarter($keyPerformanceData);
+            $responseTimeCharts = $this->kpiDashboardService->getResponseTimeQuarter($keyPerformanceData);
+            $inclusionCharts = $this->kpiDashboardService->getInclusionQuarter($keyPerformanceData);
+        } else {
+            $applicationResponseEfficiencyCharts = $this->kpiDashboardService->getApplicationResponseEfficiency($keyPerformanceData);
+            $safeDesludgingCharts = $this->kpiDashboardService->getSafeDesludging($keyPerformanceData);
+            $customerSatisfactionCharts = $this->kpiDashboardService->getCustomerSatisfaction($keyPerformanceData);
+            $ppeComplianceCharts = $this->kpiDashboardService->getPpeCompliance($keyPerformanceData);
+            $fscrCharts = $this->kpiDashboardService->getFscr($keyPerformanceData);
+            $responseTimeCharts = $this->kpiDashboardService->getResponseTime($keyPerformanceData);
+            $inclusionCharts = $this->kpiDashboardService->getInclusion($keyPerformanceData);
+        }
+
+        return view('fsm/kpi-dashboard.index', compact(
+            'page_title', 'keyPerformanceData', 'years', 'year', 'serviceProviders', 'company_name',
+            'applicationResponseEfficiencyCharts', 'safeDesludgingCharts', 'customerSatisfactionCharts',
+            'ppeComplianceCharts', 'fscrCharts', 'responseTimeCharts', 'inclusionCharts'
+        ));
     }
 
 
@@ -608,38 +618,39 @@ class KpiDashboardController extends Controller
      */
     public function generateReport($select_year, $service_provider_id)
     {
-        // If select_year or service_provider_id is "null", set them to actual null values.
-        if($select_year == "null")
-        {
+        // Convert "null" strings to actual null values
+        if ($select_year == "null") {
             $select_year = null;
         }
-        if($service_provider_id == "null")
-        {
+        if ($service_provider_id == "null") {
             $service_provider_id = null;
         }
-      
-         // Fetch key performance data based on the selected year and service provider.
-        $keyPerformanceData= $this->data($select_year , $service_provider_id );
-        $keyPerformanceData = $keyPerformanceData[0];
+
+        try {
+            $keyPerformanceData = $this->data($select_year, $service_provider_id)[0];
+        } catch (\UnexpectedValueException $e) {
+            Log::warning($e->getMessage());
+
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+
         $distinctYears = [];
-        foreach ($keyPerformanceData as $data) 
-        {
+        $distinctKpi = [];
+        foreach ($keyPerformanceData as $data) {
             if (isset($data['year'])) {
                 $distinctYears[$data['year']] = true;
             }
-        }
-        $distinctYears = array_keys($distinctYears);
-        $distinctKpi = [];
-        foreach ($keyPerformanceData as $data) 
-        {
             if (isset($data['indicator'])) {
                 $distinctKpi[$data['indicator']] = true;
             }
         }
+        $distinctYears = array_keys($distinctYears);
         $distinctKpi = array_keys($distinctKpi);
-         // Generate and download a PDF report based on the fetched data.
-       return PDF::loadView('fsm.kpi-dashboard.kpiReport',compact('keyPerformanceData', 'distinctYears','distinctKpi'))->download('KPI Report.pdf');
-    }   
+
+        // Generate and download the PDF report
+        return PDF::loadView('fsm.kpi-dashboard.kpiReport', compact('keyPerformanceData', 'distinctYears', 'distinctKpi'))
+            ->download('KPI Report.pdf');
+    }  
 
   
     public function storekpi()
