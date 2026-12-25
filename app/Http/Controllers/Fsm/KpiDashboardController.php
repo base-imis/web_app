@@ -371,6 +371,10 @@ class KpiDashboardController extends Controller
                 $keyPerformanceData = [];
                 foreach ($kpiResults as $result) 
                 {
+                    // A target can exist before its reporting quarters have been configured.
+                    if ($result->quarterid === null || !isset($quarterCounts[$result->quarterid])) {
+                        throw new \UnexpectedValueException("Missing KPI quarter data for year {$select_year}.");
+                    }
                     $name = $result->quartername;
                     $indicator = $result->indicator;
                     $target = $result->target ?? 0;
