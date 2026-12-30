@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-This branch is based on `v2.8.1-laravel-upgrade`. It prepares selected dependency security updates while retaining Laravel 10 and Mix 6. It is **not ready for production deployment or an all-clear security claim**. The code/manifest edits are present; installation, frontend resolution, builds, and functional QA remain incomplete.
+This branch is based on `v2.8.1-laravel-upgrade`. It prepares selected dependency security updates while retaining Laravel 10 and Mix 6. It is **not ready for production deployment or an all-clear security claim**. The code/manifest edits are present. Initial verification was incomplete; the follow-up section below records the later isolated npm installation and audit. PHP runtime verification, functional QA, and production approval remain incomplete.
 
 The root `composer.lock` and `package-lock.json` are deliberately excluded from this change at the project owner's instruction. They retain the old resolution and do not match the edited requirements. `composer install` and `npm ci` against those existing locks are not a valid way to deploy this candidate.
 
@@ -11,9 +11,9 @@ The root `composer.lock` and `package-lock.json` are deliberately excluded from 
 | File | Change |
 |---|---|
 | [composer.json](../../composer.json) | Raise the Dompdf wrapper to `^3.1.2`; explicitly require Dompdf `^3.1.6` and CommonMark `^2.12.0`; retain Laravel major 10 with minimum `^10.50.5`. Sanctum `^3.2` is preserved. |
-| [package.json](../../package.json) | Raise lodash to `^4.18.1`, PostCSS to `^8.5.35`, resolve-url-loader to `^5.0.0`, Moment to `^2.31.0`, SweetAlert2 to `^11.26.42`, and Swiper to `^12.2.0`. Add direct Webpack `^5.114.4` and bs-custom-file-input `^1.3.4` requirements. Align nested Moment through the `$moment` override. |
+| [package.json](../../package.json) | Raise lodash to `^4.18.1`, PostCSS to `^8.5.35`, resolve-url-loader to `^5.0.0`, Moment to `^2.31.0`, SweetAlert2 to `^11.26.42`, and Swiper to `^12.2.0`. Add direct Webpack pinned to `5.104.1` and bs-custom-file-input `^1.3.4` requirements. Align nested Moment through the `$moment` override. |
 | [resources/js/app.js](../../resources/js/app.js) | Import the Swiper bundle through its supported entry point, expose `window.Swiper`, and import the explicitly declared file-input package instead of AdminLTE's nested copy. |
-| [resources/sass/app.scss](../../resources/sass/app.scss) | Update the Swiper stylesheet path to match the selected package layout; compilation remains unverified. |
+| [resources/sass/app.scss](../../resources/sass/app.scss) | Update the Swiper stylesheet path to match the selected package layout; the follow-up isolated production build compiled this path; target Linux/browser verification remains pending. |
 
 No PHP controller, PDF template, database migration, API contract, mobile code, Node/npm runtime, Docker definition, or Mix-to-Vite migration is included. Existing Laravel 10 compatibility changes remain in the base branch.
 
@@ -56,3 +56,24 @@ Laravel 10 security support ended on 4 February 2025. Retaining Laravel 10 prese
 Before any later release, preserve the previous working application/assets and exact dependency record. Restore that complete tested artifact if a regression occurs; no database rollback is introduced by these edits. Returning to older vulnerable packages is temporary recovery.
 
 Review this branch against `v2.8.1-laravel-upgrade`, not against an older Laravel baseline. The Node/PHP maintenance AMC report, report exports, lock files, and temporary directories are not part of this dependency change.
+
+## Follow-up: Mix/Webpack compatibility — 30 December 2026
+
+A reported Linux container build failed because Mix 6 loads `webpack/lib/SizeFormatHelpers`, an internal module absent from the newer Webpack selected by the original `^5.114.4` requirement. The manifest now pins **Webpack exactly to `5.104.1`**, without a caret, to prevent a fresh install from floating back onto the incompatible releases. No files inside `node_modules` are patched.
+
+An isolated checkout was installed using checksum-verified portable **Node 22.24.0 and npm 10.9.9**, matching the reported container tool versions. Both the root package and Mix resolve Webpack 5.104.1, and Mix's required `SizeFormatHelpers` module resolves successfully. The clean install completed with 974 packages; the existing Bootstrap Switch peer warning and deprecated dependencies still require review.
+
+The npm registry's bulk advisory check returned no entries for Webpack 5.104.1 at verification time. A fresh audit of the isolated complete dependency set reports **53 vulnerable package entries: 6 critical, 21 high, 19 moderate, and 7 low**; Webpack is not listed as vulnerable. This is a Windows test candidate, not the user's Linux installed inventory and not proof that existing GitHub alerts closed. Results may differ with a different retained lock file or later registry data.
+
+Production build validation: **passed** on Windows with Node 22.24.0, npm 10.9.9, Mix 6.0.49, and Webpack 5.104.1. `npm run production` exited 0 and reported successful compilation in approximately 83 seconds, producing application JavaScript/CSS, Popper, source maps, and copied fonts. Browser/PDF/integration QA and a build in the target Linux Docker environment remain required. This Webpack correction does not fix the remaining npm or Laravel findings.
+
+After the correction reaches the branch used by the staging server, run:
+
+```bash
+sudo docker compose run --rm npm install
+sudo docker compose run --rm npm ls webpack laravel-mix
+sudo docker compose run --rm npm run production
+sudo docker compose run --rm npm audit
+```
+
+Verify that Mix uses Webpack 5.104.1 before interpreting a subsequent build error. Retain the tested generated lock with the controlled build evidence; it remains excluded from the commit. Do not delete the lock or perform an unrestricted toolchain upgrade to address this error.
